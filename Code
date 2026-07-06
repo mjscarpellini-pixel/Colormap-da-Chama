@@ -1,0 +1,107 @@
+# -*- coding: utf-8 -*-
+"""
+Created on Fri Jun 19 17:17:03 2026
+
+@author: USER
+------------------------------------------------------------------------------------------
+Colormapping de videos de high speed camera
+------------------------------------------------------------------------------------------
+Para rodar, precisar ter o OpenCV e o Numpy instalados no ambiente
+Arquivo precisa ser convertido de .cine para .mp4 ou .avi
+
+Formato testado: frames 8-bit em tons de cinza, Compression=0.
+Fps: 24000. 
+
+"""
+import cv2
+import os
+import numpy as np
+
+def realce_percentile_stretch(frame_cinza, p_low=1.0, p_high=99.5):
+ 
+    p_min, p_max = np.percentile(frame_cinza, [p_low, p_high])
+    if p_max <= p_min:
+        return frame_cinza
+    frame_stretch = (frame_cinza.astype(np.float32) - p_min) * 255.0 / (p_max - p_min)
+    frame_stretch = np.clip(frame_stretch, 0, 255).astype(np.uint8)
+    return frame_stretch
+
+
+def processar_video_chama(caminho_video, pasta_saida, fps=24000, frame_ignicao=0,
+                           p_low=1.0, p_high=99.5):
+    
+    if not os.path.exists(pasta_saida):
+        os.makedirs(pasta_saida)
+
+    cap = cv2.VideoCapture(caminho_video)
+    
+    if not cap.isOpened():
+        print(f"Erro: Não foi possível abrir o vídeo {caminho_video}")
+        return
+
+    numero_do_frame = 0
+
+    print("Iniciando o processamento do vídeo...")
+
+    while True:
+        sucesso, frame_cru = cap.read()
+        
+        if not sucesso:
+            break
+            
+        frame_cinza = cv2.cvtColor(frame_cru, cv2.COLOR_BGR2GRAY)
+
+        frame_ajustado = realce_percentile_stretch(frame_cinza, p_low, p_high)
+
+        frame_colorido = cv2.applyColorMap(frame_ajustado, cv2.COLORMAP_HOT)
+
+        frames_desde_ignicao = numero_do_frame - frame_ignicao
+        tempo_ms = (frames_desde_ignicao / fps) * 1000.0
+        texto_tempo = f"T: {tempo_ms:.3f} ms"
+
+        fonte = cv2.FONT_HERSHEY_SIMPLEX
+        tamanho_fonte = 0.4
+        espessura = 1        
+        
+        posicao_x = frame_colorido.shape[1] - 130 
+        posicao_y = frame_colorido.shape[0] - 15
+        
+        cv2.putText(frame_colorido, texto_tempo, (posicao_x, posicao_y), 
+                    fonte, tamanho_fonte, (0, 255, 255), espessura, cv2.LINE_AA)
+
+        nome_arquivo = f"frame_{numero_do_frame:04d}.png"
+        caminho_salvar = os.path.join(pasta_saida, nome_arquivo)
+        cv2.imwrite(caminho_salvar, frame_colorido)
+
+        numero_do_frame += 1
+
+    cap.release()
+    print(f"Processamento concluído. {numero_do_frame} frames salvos em: {pasta_saida}")
+
+
+# Para rodar o codigo, insira seus dados aqui
+
+if __name__ == "__main__":
+    
+    # 1. Coloque o caminho do seu video (.avi ou .mp4)
+    # Não apague o r ou use barras duplas (\\) ou barras (/) no caminho do Windows
+    video_entrada = r"C:\Users\USER\Desktop\faculdade\Dissertacoes\Monografia\Videos\Convertidos\T35-J02-50GN-50H2.avi"
+    
+    # 2. Coloque aqui a pasta onde as imagens coloridas serao salvas
+    pasta_resultados = r"C:\Users\USER\Desktop\faculdade\Dissertacoes\Monografia\Videos\Tratados\T35-J02-50GN-50H2"
+    
+    # 3. Defina o fps da gravacao
+    taxa_fps = 24000
+    
+    # Assista o video e cheque o frame de igniçao, coloque o valor do frame aqui
+    # para o contador iniciar a partir da igniçao
+    frame_da_ignicao = 13 
+    
+    # 4. Percentis usados para o realce de contraste (ajuste se precisar)
+    # p_low: percentil tratado como "preto"
+    # p_high: percentil tratado como "branco"
+    percentil_baixo = 1.0
+    percentil_alto = 99.5
+    
+    processar_video_chama(video_entrada, pasta_resultados, taxa_fps, frame_da_ignicao,
+                           p_low=percentil_baixo, p_high=percentil_alto)
