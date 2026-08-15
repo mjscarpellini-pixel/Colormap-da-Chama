@@ -62,7 +62,12 @@ def processar_video_chama(caminho_video, pasta_saida, fps=24000, frame_ignicao=0
         fonte = cv2.FONT_HERSHEY_SIMPLEX
         tamanho_fonte = 0.4
         espessura = 1        
-        
+
+        #Caixinha adicionada para facilitar a visualização do marcador de tempo
+        margem = 4
+        (largura_texto, altura_texto), linha_base = cv2.getTextSize(
+            texto_tempo, fonte, tamanho_fonte, espessura)
+
         posicao_x = frame_colorido.shape[1] - 130 
         posicao_y = frame_colorido.shape[0] - 15
         
